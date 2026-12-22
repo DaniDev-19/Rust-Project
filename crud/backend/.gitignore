@@ -1,0 +1,5 @@
+# Artefactos de compilación de Cargo
+/target
+
+# Secretos locales: nunca se sube el .env real (solo .env.example)
+.env

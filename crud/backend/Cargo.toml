@@ -1,0 +1,76 @@
+[package]
+name = "backend"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# --- Servidor HTTP ---
+# axum 0.8: framework web construido sobre tokio y tower.
+# En 0.8 los parámetros de ruta se escriben con llaves: "/notas/{id}".
+axum = "0.8"
+# axum-extra (feature "cookie"): lectura y escritura de cookies HttpOnly
+# (sesión JWT y token CSRF) con CookieJar y CookieBuilder.
+axum-extra = { version = "0.10", features = ["cookie"] }
+# time: duraciones para Max-Age de las cookies.
+time = "0.3"
+# rand: generación segura (CSPRNG) del token CSRF.
+rand = "0.9"
+
+# --- Utilidades HTTP sobre torre/tower ---
+# cors:       cabeceras CORS controladas.
+# trace:      logs estructurados de cada petición/respuesta.
+# timeout:    corta peticiones que tardan demasiado.
+# set-header: añade cabeceras de seguridad a todas las respuestas.
+# catch-panic: convierte un panic en un 500 en vez de tumbar la conexión.
+tower-http = { version = "0.7", features = [
+    "cors",
+    "trace",
+    "timeout",
+    "set-header",
+    "catch-panic",
+] }
+
+# --- Rate limiting por IP ---
+# default-features = false evita compilar la integración con tonic (gRPC),
+# que no usamos; solo activamos "axum".
+tower_governor = { version = "0.8", default-features = false, features = ["axum"] }
+
+# --- Autenticación ---
+# argon2: hash de contraseñas Argon2id (incluye salt aleatorio).
+argon2 = "0.6"
+# jsonwebtoken: crear y verificar JWT. Con rust_crypto usamos criptografía
+# 100% Rust (no requiere cmake ni OpenSSL).
+jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
+
+# --- Base de datos (se mantienen los dos enfoques con un único pool) ---
+# sqlx: SQL explícito con consultas parametrizadas ($1, $2...).
+sqlx = { version = "0.8", features = [
+    "runtime-tokio",
+    "postgres",
+    "chrono",
+    "migrate",
+] }
+# sea-orm: ORM para las entidades de productos.
+sea-orm = { version = "1.1", features = [
+    "runtime-tokio-rustls",
+    "sqlx-postgres",
+    "macros",
+    "chrono",
+    "with-chrono",
+] }
+
+# --- Runtime asíncrono ---
+tokio = { version = "1.55.0", features = ["full"] }
+
+# --- Serialización JSON ---
+serde = { version = "1.0.230", features = ["derive"] }
+
+# --- Fechas y horas (UTC) ---
+chrono = { version = "0.4.46", features = ["serde"] }
+
+# --- Configuración, logs y errores ---
+dotenvy = "0.15"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+# thiserror: implementa std::error::Error y Display con #[derive(Error)].
+thiserror = "2"
