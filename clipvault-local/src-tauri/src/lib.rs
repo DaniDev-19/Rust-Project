@@ -3,6 +3,7 @@ mod models;
 mod state;
 mod storage;
 mod tray;
+mod updater;
 
 use tauri::{Manager, WindowEvent};
 
@@ -13,6 +14,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(AppState::empty())
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
@@ -42,7 +45,8 @@ pub fn run() {
             commands::update_snippet,
             commands::duplicate_snippet,
             commands::toggle_pinned,
-            commands::delete_snippet
+            commands::delete_snippet,
+            updater::is_appimage
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

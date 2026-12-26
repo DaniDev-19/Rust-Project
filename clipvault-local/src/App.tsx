@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Modal } from "./components/Modal";
 import { SnippetCard } from "./components/SnippetCard";
 import { SnippetEditor } from "./components/SnippetEditor";
+import { UpdateControl } from "./components/UpdateControl";
 import { useSnippets } from "./hooks/useSnippets";
 import type { Snippet, SnippetInput } from "./types/snippet";
 import "./App.css";
@@ -50,12 +51,20 @@ function App() {
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         <header className="flex flex-col gap-4 border-b border-slate-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-cyan-400">ClipVault</p>
-            <h1 className="mt-1 text-2xl font-bold">Snippets locales</h1>
+            <div className="flex items-center gap-3">
+              <img src="/clipvault.svg" alt="" aria-hidden="true" className="size-12 rounded-xl shadow-lg shadow-cyan-950/40" />
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.24em] text-cyan-400">ClipVault</p>
+                <h1 className="mt-1 text-2xl font-bold">Snippets locales</h1>
+              </div>
+            </div>
           </div>
-          <button onClick={openCreate} className="rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-cyan-400">
-            + Nuevo snippet
-          </button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <UpdateControl />
+            <button onClick={openCreate} className="rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-cyan-400">
+              + Nuevo snippet
+            </button>
+          </div>
         </header>
 
         <input

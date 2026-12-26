@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "clipvault-local",
+        "title": "ClipVault Local",
         "width": 800,
         "height": 600
       }
@@ -23,6 +23,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "icon": [
       "icons/32x32.png",
@@ -31,5 +32,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJCQkQzOTA5NDQ0NzI4NkUKUldSdUtFZEVDVG05dTZKdis4NUNPWUlEaFc5bHloN0VYUzlGRGhqVk1rVUN4SWJVYSs2NTNLRWEK",
+      "endpoints": [
+        "https://github.com/DaniDev-19/Rust-Project/releases/latest/download/clipvault-update.json"
+      ]
+    }
   }
 }

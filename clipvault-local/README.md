@@ -12,6 +12,7 @@ Los datos se guardan dentro de `app_data_dir`, sin servidor HTTP ni base de dato
 - Copiado al portapapeles mediante un comando Rust.
 - Bandeja del sistema con acceso rápido a elementos fijados.
 - Notificación nativa después de copiar.
+- Comprobación e instalación firmada de actualizaciones desde la interfaz (AppImage Linux).
 - Persistencia JSON con escritura atómica.
 - Empaquetado nativo mediante Tauri.
 
@@ -21,7 +22,9 @@ Los datos se guardan dentro de `app_data_dir`, sin servidor HTTP ni base de dato
 
 **Backend:** Tauri v2 y Rust.
 
-El icono de marca está dibujado en `src-tauri/icons/clipvault.svg`. Los PNG, ICO e ICNS del mismo directorio se generan desde ese archivo para la ventana, la bandeja y los instaladores.
+**Actualizaciones:** `tauri-plugin-updater` valida artefactos con minisign; `tauri-plugin-process` reinicia la aplicación después de instalar.
+
+El icono de marca está dibujado en `public/clipvault.svg`. Se usa como favicon de la interfaz y es la fuente para generar los PNG, ICO e ICNS que Tauri integra en la ventana, la bandeja y los instaladores.
 
 **Crates principales:** `serde`, `serde_json`, `uuid`, `tempfile`, `arboard` y `tauri-plugin-notification`.
 
@@ -36,7 +39,8 @@ src/
 │   ├── SnippetCard.tsx
 │   └── SnippetEditor.tsx
 ├── hooks/
-│   └── useSnippets.ts    # Estado React y operaciones
+│   ├── useSnippets.ts    # Estado React y operaciones
+│   └── useUpdater.ts    # Comprobación, descarga e instalación segura
 ├── types/
 │   └── snippet.ts
 └── App.tsx
@@ -48,7 +52,8 @@ src-tauri/src/
 ├── models.rs             # Modelo y validación
 ├── state.rs              # Estado compartido con RwLock
 ├── storage.rs            # Persistencia JSON
-└── tray.rs               # Bandeja del sistema
+├── tray.rs               # Bandeja del sistema
+└── updater.rs            # Detecta si corre como AppImage
 
 src-tauri/capabilities/
 └── default.json
@@ -178,6 +183,7 @@ El resultado se genera en `dist/`.
 | `duplicate_snippet` | Crea una copia independiente |
 | `toggle_pinned` | Activa o desactiva fijado |
 | `delete_snippet` | Elimina y persiste |
+| `is_appimage` | Informa si la aplicación corre desde un AppImage Linux |
 
 Los resultados exitosos están tipados con Serde. Los errores se devuelven como `Result<T, String>`.
 
@@ -206,14 +212,34 @@ Prueba manual:
 
 ## Empaquetado
 
+Las actualizaciones automáticas requieren firmar cada artefacto. La clave privada se creó localmente en `~/.tauri/clipvault-local.key` y se ignora en Git. No la subas a GitHub ni la compartas. Consérvala en una copia de seguridad segura: sin esa clave los clientes instalados no aceptarán futuras actualizaciones.
+
+El botón de actualización funciona solo con la versión AppImage en Linux. Los paquetes `.deb` y `.rpm` se deben actualizar instalando el paquete nuevo manualmente. La versión AppImage inicial también debe instalarse manualmente; las siguientes versiones se podrán actualizar desde el botón.
+
+Para compilar una release firmada en Linux x86_64:
+
 ```bash
-npm run tauri build
+TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/clipvault-local.key" npm run tauri build
 ```
+
+Antes de cada release, incrementa la misma versión SemVer en `package.json`, `src-tauri/Cargo.toml` y `src-tauri/tauri.conf.json`. Después de compilar, crea el manifiesto firmado:
+
+```bash
+npm run release:manifest -- "Descripción breve de los cambios"
+```
+
+Adjunta a una release GitHub con tag `v<VERSION>`:
+
+- `src-tauri/target/release/bundle/appimage/clipvault-local_<VERSION>_amd64.AppImage`
+- El archivo `.AppImage.sig` generado junto al AppImage.
+- `src-tauri/target/release/bundle/appimage/clipvault-update.json`
+
+El manifiesto incluye la firma y URL del AppImage. La release debe ser la última release publicada del repositorio porque el endpoint configurado consulta `/releases/latest/`.
 
 Para regenerar los iconos después de editar el SVG:
 
 ```bash
-npx tauri icon src-tauri/icons/clipvault.svg --output src-tauri/icons
+npx tauri icon public/clipvault.svg --output src-tauri/icons
 ```
 
 Los artefactos quedan bajo `src-tauri/target/release/bundle/`.
@@ -241,3 +267,7 @@ Después de instalar:
 **Datos no encontrados:** busca en `app_data_dir`, no junto al ejecutable.
 
 **Permiso denegado:** revisa `src-tauri/capabilities/default.json` y agrega únicamente el permiso usado.
+
+**El botón dice que no es compatible:** instala y ejecuta la variante AppImage; el botón no actualiza `.deb` ni `.rpm`.
+
+**No se puede comprobar la release:** publica los tres artefactos firmados indicados arriba en la última release del repositorio.
