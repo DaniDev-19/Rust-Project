@@ -147,7 +147,7 @@ Desde `clipvault-local`:
 
 ```bash
 npm ci
-npm run tauri build
+TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/clipvault-local-v2.key" npm run tauri build
 ```
 
 Los instaladores se generan en `clipvault-local/src-tauri/target/release/bundle/`. Según la plataforma Linux, Tauri puede generar `.deb`, `.rpm`, AppImage y otros formatos.
@@ -155,10 +155,10 @@ Los instaladores se generan en `clipvault-local/src-tauri/target/release/bundle/
 La release `v0.2.0` está publicada en [GitHub Releases](https://github.com/DaniDev-19/Rust-Project/releases/latest). Los artefactos actuales son para **Linux x86_64**. En Debian/Ubuntu se puede instalar el `.deb` con:
 
 ```bash
-sudo apt install ./src-tauri/target/release/bundle/deb/clipvault-local_0.1.0_amd64.deb
+sudo apt install ./src-tauri/target/release/bundle/deb/clipvault-local_0.2.0_amd64.deb
 ```
 
-AppImage es portable. La actualización automática de ClipVault actualmente está disponible solo para AppImage Linux; `.deb` y `.rpm` se actualizan instalando un paquete nuevo. La primera versión se instala manualmente; las siguientes AppImage firmadas se podrán instalar desde la interfaz.
+AppImage es portable. La actualización automática de ClipVault actualmente está disponible solo para AppImage Linux; `.deb` y `.rpm` se actualizan instalando un paquete nuevo. Debido a la rotación de clave de `v0.2.0`, las instalaciones anteriores deben instalar esta versión manualmente; las versiones posteriores firmadas con la clave actual podrán actualizarse desde la interfaz.
 
 ### Crear instalador de Windows
 
@@ -173,8 +173,12 @@ En PowerShell, desde la carpeta `clipvault-local`:
 
 ```powershell
 npm ci
+$env:TAURI_SIGNING_PRIVATE_KEY = "$env:USERPROFILE\.tauri\clipvault-local-v2.key"
 npm run tauri build
+Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY
 ```
+
+Configura la variable con la misma clave privada, transferida al equipo Windows de forma segura (nunca mediante GitHub o el repositorio). Tauri pedirá su contraseña al firmar los artefactos.
 
 Los resultados aparecen bajo:
 
@@ -221,13 +225,13 @@ Los artefactos quedan bajo `src-tauri/gen/android/app/build/outputs/`. Para dist
 
 ## Publicar una release de ClipVault
 
-Cada versión de ClipVault debe usar el mismo número SemVer en `clipvault-local/package.json`, `clipvault-local/src-tauri/Cargo.toml` y `clipvault-local/src-tauri/tauri.conf.json`. Sube el código fuente y crea un tag como `v0.1.1`.
+Cada versión de ClipVault debe usar el mismo número SemVer en `clipvault-local/package.json`, `clipvault-local/src-tauri/Cargo.toml` y `clipvault-local/src-tauri/tauri.conf.json`. Sube el código fuente y crea un tag como `v0.3.0`.
 
 Para compilar una AppImage de actualización firmada en Linux x86_64, se necesita la clave privada de Tauri guardada fuera del repositorio:
 
 ```bash
 cd clipvault-local
-TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/clipvault-local.key" npm run tauri build
+TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/clipvault-local-v2.key" npm run tauri build
 npm run release:manifest -- "Resumen de cambios"
 ```
 

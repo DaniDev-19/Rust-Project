@@ -217,7 +217,7 @@ Prueba manual:
 
 Las actualizaciones automáticas requieren firmar cada artefacto. La clave privada para la release `v0.2.0` se guarda localmente en `~/.tauri/clipvault-local-v2.key`, fuera del repositorio. No la subas a GitHub ni la compartas. Consérvala junto con su contraseña en un lugar seguro: sin esa clave no se podrán firmar futuras actualizaciones.
 
-El botón de actualización funciona solo con la versión AppImage en Linux. Los paquetes `.deb` y `.rpm` se deben actualizar instalando el paquete nuevo manualmente. La versión AppImage inicial también debe instalarse manualmente; las siguientes versiones se podrán actualizar desde el botón.
+El botón de actualización funciona solo con la versión AppImage en Linux. Los paquetes `.deb` y `.rpm` se deben actualizar instalando el paquete nuevo manualmente. Debido a la rotación de clave de `v0.2.0`, las instalaciones anteriores deben actualizarse manualmente; las versiones posteriores firmadas con la clave actual podrán usar el botón.
 
 Para compilar una release firmada en Linux x86_64:
 
