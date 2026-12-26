@@ -16,15 +16,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .manage(AppState::empty())
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
-            let snippets = storage::load(&app_data_dir)?;
-            app.state::<AppState>()
-                .snippets
-                .write()
-                .map_err(|_| "No se pudo inicializar el estado de la aplicacion.")?
-                .extend(snippets);
+            let database = storage::initialize(&app_data_dir)?;
+            app.manage(AppState::new(database));
             tray::setup(app.handle())?;
 
             if let Some(window) = app.get_webview_window("main") {

@@ -1,8 +1,8 @@
 # ClipVault Local
 
-Aplicación de escritorio para guardar, buscar, fijar, duplicar y copiar snippets locales. Construida con Tauri v2, Rust, React 19, TypeScript y Tailwind CSS 4.
+Aplicación de escritorio para guardar, buscar, fijar, duplicar y copiar snippets locales. Construida con Tauri v2, Rust, React 19, TypeScript, Tailwind CSS 4 y SQLite.
 
-Los datos se guardan dentro de `app_data_dir`, sin servidor HTTP ni base de datos externa.
+Los datos se guardan en una base SQLite dentro de `app_data_dir`, sin servidor HTTP ni base de datos externa.
 
 ## Funcionalidades
 
@@ -13,7 +13,8 @@ Los datos se guardan dentro de `app_data_dir`, sin servidor HTTP ni base de dato
 - Bandeja del sistema con acceso rápido a elementos fijados.
 - Notificación nativa después de copiar.
 - Comprobación e instalación firmada de actualizaciones desde la interfaz (AppImage Linux).
-- Persistencia JSON con escritura atómica.
+- Persistencia SQLite local con transacciones, journal WAL e índice para los snippets.
+- Migración automática de una sola vez desde el antiguo archivo JSON, conservándolo como respaldo.
 - Empaquetado nativo mediante Tauri.
 
 ## Stack
@@ -26,7 +27,7 @@ Los datos se guardan dentro de `app_data_dir`, sin servidor HTTP ni base de dato
 
 El icono de marca está dibujado en `public/clipvault.svg`. Se usa como favicon de la interfaz y es la fuente para generar los PNG, ICO e ICNS que Tauri integra en la ventana, la bandeja y los instaladores.
 
-**Crates principales:** `serde`, `serde_json`, `uuid`, `tempfile`, `arboard` y `tauri-plugin-notification`.
+**Crates principales:** `serde`, `serde_json`, `rusqlite` con SQLite integrado, `uuid`, `arboard` y `tauri-plugin-notification`.
 
 ## Arquitectura
 
@@ -50,8 +51,8 @@ src-tauri/src/
 ├── lib.rs                # Plugins, estado y arranque
 ├── main.rs               # Entrada nativa
 ├── models.rs             # Modelo y validación
-├── state.rs              # Estado compartido con RwLock
-├── storage.rs            # Persistencia JSON
+├── state.rs              # Conexión SQLite compartida con Mutex
+├── storage.rs            # SQLite y migración inicial desde JSON
 ├── tray.rs               # Bandeja del sistema
 └── updater.rs            # Detecta si corre como AppImage
 
@@ -70,8 +71,8 @@ Ejemplo al crear un snippet:
 3. `snippets.ts` ejecuta `invoke("create_snippet", { input })`.
 4. Tauri deserializa el argumento Rust.
 5. `SnippetInput::validate` aplica los límites.
-6. `commands.rs` genera el UUID y actualiza el estado.
-7. `storage.rs` serializa y persiste el JSON.
+6. `commands.rs` genera el UUID y coordina la operación con SQLite.
+7. `storage.rs` persiste el snippet en SQLite.
 8. `tray.rs` reconstruye el menú con los elementos fijados.
 9. React recibe el resultado y actualiza la interfaz.
 
@@ -90,17 +91,18 @@ type Snippet = {
 
 El backend usa `i64` para `createdAt`. Serde convierte los nombres al formato camelCase usado por TypeScript.
 
-## Persistencia
+## Persistencia y migración
 
-El archivo se llama `clipvault-snippets.json` y se encuentra dentro de `app_data_dir`.
+La base se llama `clipvault.sqlite3` y se encuentra dentro de `app_data_dir` (en Linux, normalmente `~/.local/share/com.jp.clipvault-local/clipvault.sqlite3`). La tabla `snippets` guarda identificador, título, contenido, etiqueta, estado fijado y fecha de creación. SQLite garantiza escrituras atómicas; WAL permite lecturas y escrituras locales eficientes. La conexión se comparte entre comandos mediante un `Mutex`, ya que `rusqlite::Connection` requiere sincronización para su uso compartido.
 
-La escritura es atómica:
+Al primer inicio con esta versión:
 
-1. Crear un archivo temporal en el mismo directorio.
-2. Escribir y sincronizar el JSON completo.
-3. Reemplazar el archivo destino con el temporal mediante `persist`.
+1. ClipVault busca el archivo anterior `clipvault-snippets.json` en el mismo directorio de datos.
+2. Si existe, valida el JSON e importa sus snippets dentro de una transacción SQLite.
+3. Registra que la importación se completó y no vuelve a importar en los siguientes inicios.
+4. Mantiene el JSON original intacto como respaldo; no lo borra.
 
-Así se reduce el riesgo de guardar JSON parcialmente escrito si el proceso falla.
+Si el JSON antiguo está dañado, la aplicación informa el error y conserva el archivo sin cambios para evitar perder datos. Para volver a JSON no se debe borrar el archivo SQLite accidentalmente: exportar/migrar datos deberá hacerse de forma explícita.
 
 ## Seguridad y validación
 
@@ -110,7 +112,8 @@ Así se reduce el riesgo de guardar JSON parcialmente escrito si el proceso fall
 - Espacios externos eliminados antes de guardar.
 - Identificadores generados con UUID v4.
 - La copia al portapapeles del sistema se ejecuta en Rust y devuelve errores al frontend.
-- Estado protegido por `RwLock`.
+- Conexión SQLite protegida por `Mutex`.
+- La base de datos local no está cifrada; protege el equipo y la cuenta del sistema operativo como lo harías con cualquier archivo local sensible.
 - CSP restringida para recursos locales.
 - Permisos Tauri declarados explícitamente en `src-tauri/capabilities/default.json`.
 - Sin servidor HTTP local ni rutas quemadas al sistema.
@@ -191,7 +194,7 @@ Al copiar, la tarjeta queda en estado “Copiado” brevemente. Si el portapapel
 
 ## Pruebas
 
-Las pruebas de persistencia están en `src-tauri/src/storage.rs`.
+Las pruebas de SQLite y de la migración JSON están en `src-tauri/src/storage.rs`.
 
 ```bash
 cd src-tauri
@@ -212,14 +215,14 @@ Prueba manual:
 
 ## Empaquetado
 
-Las actualizaciones automáticas requieren firmar cada artefacto. La clave privada se creó localmente en `~/.tauri/clipvault-local.key` y se ignora en Git. No la subas a GitHub ni la compartas. Consérvala en una copia de seguridad segura: sin esa clave los clientes instalados no aceptarán futuras actualizaciones.
+Las actualizaciones automáticas requieren firmar cada artefacto. La clave privada para la release `v0.2.0` se guarda localmente en `~/.tauri/clipvault-local-v2.key`, fuera del repositorio. No la subas a GitHub ni la compartas. Consérvala junto con su contraseña en un lugar seguro: sin esa clave no se podrán firmar futuras actualizaciones.
 
 El botón de actualización funciona solo con la versión AppImage en Linux. Los paquetes `.deb` y `.rpm` se deben actualizar instalando el paquete nuevo manualmente. La versión AppImage inicial también debe instalarse manualmente; las siguientes versiones se podrán actualizar desde el botón.
 
 Para compilar una release firmada en Linux x86_64:
 
 ```bash
-TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/clipvault-local.key" npm run tauri build
+TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/clipvault-local-v2.key" npm run tauri build
 ```
 
 Antes de cada release, incrementa la misma versión SemVer en `package.json`, `src-tauri/Cargo.toml` y `src-tauri/tauri.conf.json`. Después de compilar, crea el manifiesto firmado:
@@ -264,7 +267,7 @@ Después de instalar:
 
 **No aparece la bandeja:** en Linux depende del entorno gráfico e indicador de aplicaciones.
 
-**Datos no encontrados:** busca en `app_data_dir`, no junto al ejecutable.
+**Datos no encontrados:** busca `clipvault.sqlite3` en `app_data_dir`, no junto al ejecutable. Si actualizaste desde la versión JSON, el archivo `clipvault-snippets.json` debe estar en ese mismo directorio para que se importe.
 
 **Permiso denegado:** revisa `src-tauri/capabilities/default.json` y agrega únicamente el permiso usado.
 

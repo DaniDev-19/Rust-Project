@@ -1,19 +1,21 @@
 use arboard::Clipboard;
+use std::io;
 use tauri::{
     AppHandle, Manager,
     menu::{MenuBuilder, MenuEvent},
     tray::{TrayIconBuilder, TrayIconEvent},
 };
 
-use crate::state::AppState;
+use crate::{state::AppState, storage};
 
 pub fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let state = app.state::<AppState>();
-    let snippets = state
-        .snippets
-        .read()
-        .map(|items| items.clone())
-        .unwrap_or_default();
+    let connection = state
+        .database
+        .lock()
+        .map_err(|error| io::Error::other(format!("No se pudo bloquear SQLite: {error}")))?;
+    let snippets = storage::list(&connection).map_err(io::Error::other)?;
+    drop(connection);
 
     let mut builder = MenuBuilder::new(app)
         .text("show", "Abrir ClipVault")
@@ -89,8 +91,8 @@ fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
         id if id.starts_with("copy:") => {
             let snippet_id = id.trim_start_matches("copy:");
             let state = app.state::<AppState>();
-            if let Ok(snippets) = state.snippets.read() {
-                if let Some(snippet) = snippets.iter().find(|item| item.id == snippet_id) {
+            if let Ok(connection) = state.database.lock() {
+                if let Ok(Some(snippet)) = storage::find(&connection, snippet_id) {
                     match Clipboard::new() {
                         Ok(mut clipboard) => {
                             let _ = clipboard.set_text(snippet.content.clone());

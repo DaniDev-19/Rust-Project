@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "clipvault-local",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.jp.clipvault-local",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -35,7 +35,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJCQkQzOTA5NDQ0NzI4NkUKUldSdUtFZEVDVG05dTZKdis4NUNPWUlEaFc5bHloN0VYUzlGRGhqVk1rVUN4SWJVYSs2NTNLRWEK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERGNDIwRURGNUFCOTJDOUQKUldTZExMbGEzdzVDMzZoZG5wSHFvcS9qcTB5L3h6Szk0M0ppSlFnRWZqbzd1YlJFd3NZbmlUdVMK",
       "endpoints": [
         "https://github.com/DaniDev-19/Rust-Project/releases/latest/download/clipvault-update.json"
       ]

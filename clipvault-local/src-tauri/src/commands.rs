@@ -1,6 +1,10 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    sync::{MutexGuard, PoisonError},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
-use tauri::{AppHandle, Manager, State};
+use rusqlite::Connection;
+use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use crate::{
@@ -16,45 +20,37 @@ fn timestamp() -> i64 {
         .unwrap_or_default()
 }
 
-fn persist(app: &AppHandle, state: &AppState) -> Result<(), String> {
-    let snippets = state
-        .snippets
-        .read()
-        .map_err(|_| "No se pudo bloquear la lista de snippets.".to_string())?;
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| format!("No se pudo obtener app_data_dir: {error}"))?;
-    storage::save(&data_dir, &snippets)
+fn database(state: &AppState) -> Result<MutexGuard<'_, Connection>, String> {
+    state
+        .database
+        .lock()
+        .map_err(|error: PoisonError<MutexGuard<'_, Connection>>| {
+            format!("No se pudo bloquear la base de datos: {error}")
+        })
+}
+
+fn refresh_tray(app: &AppHandle) -> Result<(), String> {
+    crate::tray::refresh_menu(app)
+        .map_err(|error| format!("No se pudo actualizar la bandeja: {error}"))
 }
 
 #[tauri::command]
 pub fn list_snippets(state: State<'_, AppState>) -> Result<Vec<Snippet>, String> {
-    state
-        .snippets
-        .read()
-        .map(|snippets| snippets.clone())
-        .map_err(|_| "No se pudo leer la lista de snippets.".into())
+    let connection = database(&state)?;
+    storage::list(&connection)
 }
 
 #[tauri::command]
 pub fn copy_snippet(id: String, state: State<'_, AppState>) -> Result<(), String> {
-    let content = {
-        let snippets = state
-            .snippets
-            .read()
-            .map_err(|_| "No se pudo leer la lista de snippets.".to_string())?;
-        snippets
-            .iter()
-            .find(|snippet| snippet.id == id)
-            .map(|snippet| snippet.content.clone())
-            .ok_or_else(|| "Snippet no encontrado.".to_string())?
+    let snippet = {
+        let connection = database(&state)?;
+        storage::find(&connection, &id)?.ok_or_else(|| "Snippet no encontrado.".to_string())?
     };
 
     let mut clipboard = arboard::Clipboard::new()
         .map_err(|error| format!("No se pudo acceder al portapapeles: {error}"))?;
     clipboard
-        .set_text(content)
+        .set_text(snippet.content)
         .map_err(|error| format!("No se pudo copiar el contenido: {error}"))
 }
 
@@ -76,15 +72,10 @@ pub fn create_snippet(
     };
 
     {
-        let mut snippets = state
-            .snippets
-            .write()
-            .map_err(|_| "No se pudo actualizar la lista de snippets.".to_string())?;
-        snippets.insert(0, snippet.clone());
+        let connection = database(&state)?;
+        storage::insert(&connection, &snippet)?;
     }
-    persist(&app, &state)?;
-    crate::tray::refresh_menu(&app)
-        .map_err(|error| format!("No se pudo actualizar la bandeja: {error}"))?;
+    refresh_tray(&app)?;
     Ok(snippet)
 }
 
@@ -99,24 +90,18 @@ pub fn update_snippet(
     let (title, content, tag, pinned) = input.normalized();
 
     let updated = {
-        let mut snippets = state
-            .snippets
-            .write()
-            .map_err(|_| "No se pudo actualizar la lista de snippets.".to_string())?;
-        let snippet = snippets
-            .iter_mut()
-            .find(|snippet| snippet.id == id)
-            .ok_or_else(|| "Snippet no encontrado.".to_string())?;
+        let connection = database(&state)?;
+        let mut snippet =
+            storage::find(&connection, &id)?.ok_or_else(|| "Snippet no encontrado.".to_string())?;
         snippet.title = title;
         snippet.content = content;
         snippet.tag = tag;
         snippet.pinned = pinned;
-        snippet.clone()
+        storage::update(&connection, &snippet)?;
+        snippet
     };
 
-    persist(&app, &state)?;
-    crate::tray::refresh_menu(&app)
-        .map_err(|error| format!("No se pudo actualizar la bandeja: {error}"))?;
+    refresh_tray(&app)?;
     Ok(updated)
 }
 
@@ -127,30 +112,22 @@ pub fn duplicate_snippet(
     state: State<'_, AppState>,
 ) -> Result<Snippet, String> {
     let duplicate = {
-        let mut snippets = state
-            .snippets
-            .write()
-            .map_err(|_| "No se pudo actualizar la lista de snippets.".to_string())?;
-        let original = snippets
-            .iter()
-            .find(|snippet| snippet.id == id)
-            .ok_or_else(|| "Snippet no encontrado.".to_string())?;
-
+        let connection = database(&state)?;
+        let original =
+            storage::find(&connection, &id)?.ok_or_else(|| "Snippet no encontrado.".to_string())?;
         let duplicate = Snippet {
             id: Uuid::new_v4().to_string(),
             title: format!("{} (copia)", original.title),
-            content: original.content.clone(),
-            tag: original.tag.clone(),
+            content: original.content,
+            tag: original.tag,
             pinned: false,
             created_at: timestamp(),
         };
-        snippets.insert(0, duplicate.clone());
+        storage::insert(&connection, &duplicate)?;
         duplicate
     };
 
-    persist(&app, &state)?;
-    crate::tray::refresh_menu(&app)
-        .map_err(|error| format!("No se pudo actualizar la bandeja: {error}"))?;
+    refresh_tray(&app)?;
     Ok(duplicate)
 }
 
@@ -161,21 +138,15 @@ pub fn toggle_pinned(
     state: State<'_, AppState>,
 ) -> Result<Snippet, String> {
     let updated = {
-        let mut snippets = state
-            .snippets
-            .write()
-            .map_err(|_| "No se pudo actualizar la lista de snippets.".to_string())?;
-        let snippet = snippets
-            .iter_mut()
-            .find(|snippet| snippet.id == id)
-            .ok_or_else(|| "Snippet no encontrado.".to_string())?;
+        let connection = database(&state)?;
+        let mut snippet =
+            storage::find(&connection, &id)?.ok_or_else(|| "Snippet no encontrado.".to_string())?;
         snippet.pinned = !snippet.pinned;
-        snippet.clone()
+        storage::update(&connection, &snippet)?;
+        snippet
     };
 
-    persist(&app, &state)?;
-    crate::tray::refresh_menu(&app)
-        .map_err(|error| format!("No se pudo actualizar la bandeja: {error}"))?;
+    refresh_tray(&app)?;
     Ok(updated)
 }
 
@@ -186,19 +157,9 @@ pub fn delete_snippet(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     {
-        let mut snippets = state
-            .snippets
-            .write()
-            .map_err(|_| "No se pudo actualizar la lista de snippets.".to_string())?;
-        let position = snippets
-            .iter()
-            .position(|snippet| snippet.id == id)
-            .ok_or_else(|| "Snippet no encontrado.".to_string())?;
-        snippets.remove(position);
+        let connection = database(&state)?;
+        storage::delete(&connection, &id)?;
     }
-
-    persist(&app, &state)?;
-    crate::tray::refresh_menu(&app)
-        .map_err(|error| format!("No se pudo actualizar la bandeja: {error}"))?;
+    refresh_tray(&app)?;
     Ok(())
 }

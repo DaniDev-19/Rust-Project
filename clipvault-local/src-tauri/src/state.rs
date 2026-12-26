@@ -1,15 +1,15 @@
-use std::sync::RwLock;
+use std::sync::Mutex;
 
-use crate::models::Snippet;
+use rusqlite::Connection;
 
 pub struct AppState {
-    pub snippets: RwLock<Vec<Snippet>>,
+    pub database: Mutex<Connection>,
 }
 
 impl AppState {
-    pub fn empty() -> Self {
+    pub fn new(database: Connection) -> Self {
         Self {
-            snippets: RwLock::new(Vec::new()),
+            database: Mutex::new(database),
         }
     }
 }

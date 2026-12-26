@@ -113,7 +113,7 @@ Consulta los README dentro de `crud/backend` y `crud/frontend` para el mapa de e
 
 ## 3. ClipVault Local
 
-Aplicación de escritorio para crear, buscar, fijar, duplicar y copiar snippets. Usa Tauri v2 con React/TypeScript. Los datos son locales, en un archivo JSON dentro del directorio de datos de la aplicación.
+Aplicación de escritorio para crear, buscar, fijar, duplicar y copiar snippets. Usa Tauri v2 con React/TypeScript. Los datos son locales en SQLite dentro del directorio de datos de la aplicación. Al migrar desde versiones anteriores, importa el JSON existente sin eliminarlo.
 
 ### Desarrollo
 
@@ -152,7 +152,7 @@ npm run tauri build
 
 Los instaladores se generan en `clipvault-local/src-tauri/target/release/bundle/`. Según la plataforma Linux, Tauri puede generar `.deb`, `.rpm`, AppImage y otros formatos.
 
-La release `v0.1.0` está publicada en [GitHub Releases](https://github.com/DaniDev-19/Rust-Project/releases/latest). Los artefactos actuales son para **Linux x86_64**. En Debian/Ubuntu se puede instalar el `.deb` con:
+La release `v0.2.0` está publicada en [GitHub Releases](https://github.com/DaniDev-19/Rust-Project/releases/latest). Los artefactos actuales son para **Linux x86_64**. En Debian/Ubuntu se puede instalar el `.deb` con:
 
 ```bash
 sudo apt install ./src-tauri/target/release/bundle/deb/clipvault-local_0.1.0_amd64.deb
@@ -235,7 +235,7 @@ Adjunta a la release el AppImage, su `.sig`, `clipvault-update.json` y los insta
 
 ## Estado de publicación y compatibilidad
 
-- La release `v0.1.0` es pública y se puede descargar desde GitHub.
+- La release `v0.2.0` es pública y se puede descargar desde GitHub.
 - Los paquetes publicados son para Linux x86_64; no son instaladores Windows ni APK.
 - El `.deb` requiere una distribución Debian/Ubuntu compatible con las dependencias del paquete.
 - AppImage requiere una arquitectura compatible y librerías del sistema compatibles con el entorno Linux.
