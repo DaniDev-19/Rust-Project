@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="background" x1="118" y1="80" x2="910" y2="966" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#14253D"/>
+      <stop offset="1" stop-color="#07111F"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="296" y1="186" x2="719" y2="843" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8FCFF"/>
+      <stop offset="1" stop-color="#DCEBFA"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="297" y1="560" x2="737" y2="824" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#45E0D0"/>
+      <stop offset="1" stop-color="#18AFC5"/>
+    </linearGradient>
+    <filter id="shadow" x="189" y="133" width="646" height="798" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="25"/>
+    </filter>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="220" fill="url(#background)"/>
+  <circle cx="779" cy="248" r="147" fill="#1B5369" opacity=".17"/>
+  <circle cx="254" cy="774" r="190" fill="#155A6B" opacity=".13"/>
+  <path d="M328 203c0-25 20-45 45-45h278l151 151v458c0 37-30 67-67 67H373c-25 0-45-20-45-45V203Z" fill="#020817" opacity=".52" filter="url(#shadow)"/>
+  <path d="M316 202c0-25 20-45 45-45h278l151 151v458c0 37-30 67-67 67H361c-25 0-45-20-45-45V202Z" fill="url(#paper)"/>
+  <path d="M639 157v109c0 23 19 42 42 42h109L639 157Z" fill="#B9D2E8"/>
+  <rect x="423" y="132" width="155" height="95" rx="34" fill="#2AC9C7"/>
+  <rect x="453" y="105" width="95" height="83" rx="34" fill="#7AF0DE"/>
+  <rect x="394" y="362" width="258" height="27" rx="13.5" fill="#A8BED1"/>
+  <rect x="394" y="424" width="202" height="27" rx="13.5" fill="#A8BED1"/>
+  <rect x="394" y="486" width="233" height="27" rx="13.5" fill="#A8BED1"/>
+  <circle cx="536" cy="673" r="112" fill="url(#accent)"/>
+  <path d="m488 672 34 35 67-75" fill="none" stroke="#F5FFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="31"/>
+</svg>
